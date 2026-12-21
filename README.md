@@ -4,12 +4,16 @@ ForceScope acquires thumb, index and middle finger forces from a Teensy 4.0, plo
 
 ## Setup
 
+**[Installation and troubleshooting guide](SETUP.md)** covers Arduino IDE board installation, USB programming, wiring, browser permissions, Python dependencies and tests.
+
+For a quick preview, open the downloaded [HTML dashboard](ForceScope.html) in desktop Chrome or Edge. It includes a simulated grip and needs no Python installation. Choose **Connect Teensy** for live acquisition or **Open CSV** for replay. Click **Stop recording** to download a browser recording. The instructions below cover the desktop app.
+
 1. Follow the [wiring diagram](Teensy40-Wiring.pdf). The reference ANA4 is on A0 (14), middle ANA3 on A1 (15), index ANA2 on A2 (16) and thumb ANA1 on A3 (17). Use 3.3 V and a common ground. Keep each analog input between 0 and 3.3 V.
 2. Upload [ReadFourChannels.ino](ReadFourChannels/ReadFourChannels.ino) with Teensy 4.0 and USB Serial selected in Arduino IDE. Keep the sensors unloaded for two seconds at startup.
 3. Use Python 3.9 or later. Run `python -m pip install -r requirements.txt` and then `python ForceScope.pyw`. Windows users can also run **Open ForceScope.cmd**. Close other serial monitors before connecting.
 4. The app looks for a single Teensy USB Serial device. If several boards are connected, set the FORCESCOPE_SERIAL environment variable to the desired USB serial number before launch.
 
-## Record a trial
+## Record a desktop trial
 
 1. Unload the sensors. If needed, click **Zero all fingers** and wait for confirmation.
 2. Click **Start recording** and choose a new CSV filename. Recording begins after you select the file. The status shows elapsed time, rows saved and missed frames.
