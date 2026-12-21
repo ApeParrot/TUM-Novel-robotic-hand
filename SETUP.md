@@ -1,6 +1,6 @@
 # ForceScope setup
 
-Download and extract the repository ZIP from **Code → Download ZIP**, or clone the repository. Open a terminal in the folder containing `ForceScope.html`. This guide covers both interfaces. Use only one serial application at a time.
+[Launch ForceScope](https://apeparrot.github.io/TUM-Novel-robotic-hand/ForceScope.html) in your browser to use the dashboard without installing software. For firmware, desktop or ROS development, download and extract the repository ZIP from **Code → Download ZIP**, or clone the repository. Open a terminal in the folder containing `ForceScope.html`. This guide covers both interfaces. Use only one serial application at a time.
 
 ## What you need
 
@@ -48,7 +48,7 @@ Reconnect USB with all three sensors unloaded for two seconds. Press one finger 
 
 ## 3. Browser frontend
 
-Open the extracted **ForceScope.html** locally in desktop Chrome or Edge. GitHub's file viewer shows source code. Click **Connect Teensy** and approve the correct port in the browser chooser. The browser requires an explicit user gesture to open a new serial device. See [Web Serial](https://developer.chrome.com/docs/capabilities/serial).
+[Launch ForceScope](https://apeparrot.github.io/TUM-Novel-robotic-hand/ForceScope.html) in desktop Chrome or Edge. Try the simulated grip or open a local CSV. For live data, use a programmed Teensy and a USB data cable. Click **Connect Teensy** and approve the correct port in the browser chooser. The browser requires an explicit user gesture to open a new serial device. See [Web Serial](https://developer.chrome.com/docs/capabilities/serial).
 
 If local file access is restricted, serve the repository on loopback with `python -m http.server 8000 --bind 127.0.0.1` and open [ForceScope on localhost](http://127.0.0.1:8000/ForceScope.html). Stop the server with Ctrl+C.
 

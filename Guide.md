@@ -6,7 +6,7 @@ The hand map shows when the thumb, index and middle fingers make contact. Each c
 
 ## 01 • Read a grip
 
-Open **ForceScope.html** in desktop Chrome or Edge to explore a simulated grip. The screenshot and plot in this guide show a separate ten-second trial recorded with the sensors. The raw CSV stays local.
+Open [ForceScope](https://apeparrot.github.io/TUM-Novel-robotic-hand/ForceScope.html) in desktop Chrome or Edge to explore a simulated grip. The screenshot and plot in this guide show a separate ten-second trial recorded with the sensors. The raw CSV stays local.
 
 ![ForceScope at the thumb peak with a bright blue thumb and green index finger](media/scope.png)
 

@@ -2,9 +2,13 @@
 
 ForceScope acquires thumb, index and middle finger forces from a Teensy 4.0, plots them in newtons and records timestamped CSV files at 1,000 frames per second.
 
+**[Launch ForceScope](https://apeparrot.github.io/TUM-Novel-robotic-hand/)** · [Video guide](https://apeparrot.github.io/TUM-Novel-robotic-hand/Guide.html) · [Setup, protocol and ROS](https://apeparrot.github.io/TUM-Novel-robotic-hand/Setup.html)
+
+Try the simulated grip immediately, or open a CSV in your browser. For live readings, use desktop Chrome or Edge and select **Connect Teensy**. Sensor readings and CSV files stay on your computer.
+
 ## Illustrated guide and videos
 
-[Read the field guide](Guide.md) for sensor placement, wiring, zeroing and recording. To play the videos with clickable timestamps, download and extract the repository, then open [Guide.html](Guide.html) with the **media** folder beside it.
+[Read the field guide](Guide.md) for sensor placement, wiring, zeroing and recording. [Watch the demonstrations](https://apeparrot.github.io/TUM-Novel-robotic-hand/Guide.html) with clickable timestamps.
 
 | [Wearing the sensors](media/worn.mp4) | [Bench test](media/bench.mp4) | [Live browser demo](media/browser.mp4) |
 | --- | --- | --- |
@@ -20,7 +24,7 @@ Both dashboards and the ROS node request **FS1** with CRC-16. Upload the new ske
 
 **[Installation and troubleshooting guide](SETUP.md)** covers Arduino IDE board installation, USB programming, wiring, browser permissions, Python dependencies and tests.
 
-For a quick preview, open the downloaded [HTML dashboard](ForceScope.html) in desktop Chrome or Edge. It includes a simulated grip and needs no Python installation. Choose **Connect Teensy** for live acquisition or **Open CSV** for replay. Click **Stop recording** to download a browser recording. The instructions below cover the desktop app.
+For a quick preview, open the [HTML dashboard](https://apeparrot.github.io/TUM-Novel-robotic-hand/ForceScope.html) in desktop Chrome or Edge. It includes a simulated grip and needs no Python installation. Choose **Connect Teensy** for live acquisition or **Open CSV** for replay. Click **Stop recording** to download a browser recording. The instructions below cover the desktop app.
 
 1. Follow the [wiring diagram](Teensy40-Wiring.pdf). The reference ANA4 is on A0 (14), middle ANA3 on A1 (15), index ANA2 on A2 (16) and thumb ANA1 on A3 (17). Use 3.3 V and a common ground. Keep each analog input between 0 and 3.3 V.
 2. Upload [ReadFourChannels.ino](ReadFourChannels/ReadFourChannels.ino) with Teensy 4.0 and USB Serial selected in Arduino IDE. Keep the sensors unloaded for two seconds at startup.
