@@ -4,6 +4,8 @@ accompanying ReadFourChannels.ino sketch. Close any other serial monitor.
 """
 import csv
 import os
+import re
+import binascii
 import sys
 import threading
 import time
@@ -19,7 +21,7 @@ import serial
 from serial.tools import list_ports
 
 TARGET_SERIAL = os.environ.get("FORCESCOPE_SERIAL", "")
-# F mode preserves the fractional zero measured over 1000 samples.
+# FS1 and F mode preserves the fractional zero measured over 1000 samples.
 N_PER_MILLICOUNT = (3300.0 / 4095) * (0.1 / 1.25) / 1000
 FINGERS = ("Thumb", "Index", "Middle")
 COLORS = ("#0065cf", "#008069", "#bb4a20")
@@ -135,7 +137,8 @@ class Reader(threading.Thread):
     def receive(self, dev):
         time.sleep(0.06)
         dev.reset_input_buffer()
-        dev.write(b"F")
+        legacy = os.environ.get("FORCESCOPE_LEGACY") == "1"
+        dev.write(b"F" if legacy else b"R")
         prev_id = prev_us = None
         elapsed = 0
         carry = b""
@@ -159,10 +162,25 @@ class Reader(threading.Thread):
                 self.zero_status = "Zero not confirmed. Check firmware."
                 deadline = 0
             rows = (carry + chunk).split(b"\n")
-            carry = rows.pop()[-128:]
+            carry = rows.pop()
+            if len(carry) > 64:
+                carry = b"!" + carry[-63:]
             batch = []
             for row in rows:
-                if row.strip() == b"ZEROED":
+                if legacy:
+                    row = row.rstrip(b"\r")
+                else:
+                    start_at = row.rfind(b"$")
+                    body, _, check = row[start_at+1:].partition(b"*")
+                    if start_at != 0 and prev_id is not None:
+                        self.invalid += 1
+                    if start_at < 0:
+                        continue
+                    if not body.startswith(b"FS1,") or check != b"%04X" % binascii.crc_hqx(body, 65535):
+                        self.invalid += 1
+                        continue
+                    row = body[4:]
+                if row == b"ZEROED":
                     if batch:
                         self.recorder.append(batch)
                     self.recorder.finish("Zero changed")
@@ -176,6 +194,8 @@ class Reader(threading.Thread):
                     self.zero_status = "Zeroed"
                     continue
                 try:
+                    if not re.fullmatch(rb"\d{1,10},\d{1,10},-?\d{1,7},-?\d{1,7},-?\d{1,7}", row):
+                        raise ValueError()
                     number, us, a, b, c = map(int, row.split(b","))
                     if not (0 <= number <= MASK and 0 <= us <= MASK
                             and max(abs(a), abs(b), abs(c)) <= 8190000):
@@ -187,7 +207,10 @@ class Reader(threading.Thread):
                 if prev_id is not None:
                     gap = (number - prev_id) & MASK
                     dt = (us - prev_us) & MASK
-                    if not gap or not dt or dt > 10000000 or gap > 10000:
+                    if not gap or not dt or gap >= 2**31 or dt >= 2**31:
+                        self.invalid += 1
+                        continue
+                    if dt > 10000000 or gap > 10000:
                         self.message = "Reconnecting after a timing change…"
                         return
                     self.missing += gap - 1
@@ -203,7 +226,7 @@ class Reader(threading.Thread):
                     self.rate = (self.received - 1) * 1e6 / elapsed if elapsed else 0
                 self.message = ""
             if now - max(start, self.last) > 2.5:
-                self.message = "Waiting for timed samples. Check the sketch and cable."
+                self.message = "No samples. Check USB and firmware version (R or legacy F)."
                 return
 
 
@@ -429,7 +452,8 @@ class Scope(W.QWidget):
             self.note.setText("Force (N)   ·   A0 reference   ·   Moving median (5)")
         if live:
             tag, color = ("Frozen", "#925319") if self.frozen is not None else ("Live", "#00745b")
-            status = f"Teensy 4.0   /   {r.port}     {r.rate:,.0f} Hz per finger     {r.missing:,} missed"
+            protocol = "Legacy F (no CRC)" if os.environ.get("FORCESCOPE_LEGACY") == "1" else "FS1 · CRC-16"
+            status = f"{protocol}   /   {r.port}     {r.rate:,.0f} Hz per finger     {r.missing:,} missed"
             if r.invalid:
                 status += f"   {r.invalid} invalid"
         else:

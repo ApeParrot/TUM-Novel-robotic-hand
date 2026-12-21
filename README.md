@@ -10,6 +10,12 @@ ForceScope acquires thumb, index and middle finger forces from a Teensy 4.0, plo
 | --- | --- | --- |
 | [![Sensor placement](media/worn.jpg)](media/worn.mp4) | [![Testing the three pads](media/bench.jpg)](media/bench.mp4) | [![Live fingertip forces](media/browser.jpg)](media/browser.mp4) |
 
+## Serial protocol and ROS
+
+Both dashboards and the ROS node request **FS1** with CRC-16. Upload the new sketch once to enable it. For older boards, select **Legacy firmware** in the browser or start the desktop app with the environment variable FORCESCOPE_LEGACY=1.
+
+[Protocol and test vector](SETUP.md#6-serial-protocol) · [ROS 1 Noetic and ROS 2 Humble](SETUP.md#7-ros-1-noetic-and-ros-2-humble) · [Node source](ros/forcescope/scripts/force_serial.py)
+
 ## Setup
 
 **[Installation and troubleshooting guide](SETUP.md)** covers Arduino IDE board installation, USB programming, wiring, browser permissions, Python dependencies and tests.
@@ -42,6 +48,6 @@ The board samples the four channels sequentially every millisecond, with eight A
 
 Startup zeroing averages 1,000 filtered samples per finger after 400 ms of settling. A manual zero replaces those offsets while acquisition continues. Reopening the GUI preserves the board offsets. A reboot measures new offsets.
 
-USB defaults to three force columns. Command F requests frame number, microsecond timestamp and three signed differences in thousandths of an ADC count. Z starts a new zero measurement. N returns to force output.
+USB defaults to three force columns. Command R requests checksummed FS1 frames. Legacy command F requests frame number, microsecond timestamp and three signed differences in thousandths of an ADC count. Z starts a new zero measurement. N returns to force output.
 
 Run `python test_recording.py` for a hardware-independent recording test.

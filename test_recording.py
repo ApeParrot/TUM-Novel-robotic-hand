@@ -1,4 +1,7 @@
 import csv
+import binascii
+import os
+os.environ.pop("FORCESCOPE_LEGACY", None)
 import runpy
 import tempfile
 from pathlib import Path
@@ -17,14 +20,17 @@ class Stream:
         pass
 
     def write(self, data):
-        assert data == b"F"
+        assert data == b"R"
 
     def read(self, size):
         block = []
         for i in range(self.n, self.n + 10):
             seq = (4294967000 + i) % 2**32
             us = (4294960000 + 1000*i) % 2**32
-            block.append(f"{seq},{us},100000,-200000,0\n")
+            body = f"FS1,{seq},{us},100000,-200000,0"
+            if i == 30:
+                block.append("$FS1,30,30000,1,2,3*0000\n")
+            block.append(f"${body}*{binascii.crc_hqx(body.encode(),65535):04X}\n")
         self.n += 10
         if self.n == 30000:
             self.reader.stop.set()
@@ -40,6 +46,7 @@ if __name__ == "__main__":
         reader.recorder.finish()
         with path.open(newline="") as file:
             rows = list(csv.DictReader(file))
+        assert reader.invalid == 1
         assert len(rows) == 30000 and reader.recorder.lost == 0
         assert rows[-1]["time_s"] == "29.999000"
         stamps = [datetime.fromisoformat(r["timestamp_utc"][:-1]) for r in rows]

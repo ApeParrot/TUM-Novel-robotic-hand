@@ -14,7 +14,7 @@ Download and extract the repository ZIP from **Code → Download ZIP**, or clone
 
 ## 1. Program the Teensy 4.0
 
-Skip this section if the board already runs the included firmware. Uploading replaces the board's current sketch.
+Upload this version once for FS1 support. Skip this section if the board already runs the included firmware. Uploading replaces the board's current sketch.
 
 1. Install Arduino IDE 2.x. Open **File → Preferences** on Windows or Linux, or **Arduino IDE → Settings** on macOS.
 2. Add the following entry to **Additional boards manager URLs**, keeping existing entries.
@@ -87,8 +87,102 @@ The test uses simulated frames and does not open a serial port. It checks 30,000
 | Port busy | Disconnect the browser or close the desktop GUI and any Arduino serial monitors. |
 | No board listed | Check the USB data cable, firmware USB Type and browser permissions. On Linux, follow PJRC's device permission instructions. |
 | Several boards | In the desktop app set the FORCESCOPE_SERIAL environment variable before launch. In the browser choose the intended port. |
-| Waiting for timed samples | Confirm the board runs this repository's current sketch. The GUI expects command F and five fields in each response. |
+| Waiting for timed samples | Confirm the board runs this repository's current sketch. The GUI sends R for FS1. On older firmware select legacy mode explicitly. |
 | Wrong sign or finger | Trace ANA4 to pin 14, confirm the three remaining assignments and zero with the sensors unloaded. |
 | Missed frames | Keep the GUI active, check the USB cable and inspect the frame column. Neither interface fills gaps with invented samples. |
 
 For timing checks, use the device-derived time_s column. A complete ten-second interval at 1 kHz contains 10,000 rows per finger from 0.000 to 9.999 seconds. The sensor itself may update more slowly.
+
+## 6. Serial protocol
+
+Use Teensy USB Serial at nominal 115200 baud, 8N1 with DTR asserted. The native USB link carries more data than a 115200 bit/s UART could handle at 1 kHz. Only one application should open the port. Commands are single uppercase ASCII bytes without a line ending. After connecting, discard any in-flight default output.
+
+| Byte | Response |
+|---|---|
+| R | FS1 protected samples, used by both dashboards and ROS. |
+| Z | Start a new unloaded tare. Keep all pads free until confirmation. Samples use the old baseline during calibration. |
+| N | Default three comma-separated forces in newtons, CRLF ending. |
+| F | Legacy frame, microseconds and three signed millicount values, LF ending. |
+| T | Like F with whole ADC counts. |
+
+### FS1 sample and zero acknowledgement
+
+```text
+$FS1,42,1234567,1000,-2000,0*9477\n
+$FS1,ZEROED*6B72\n
+```
+
+Here `\n` represents one LF byte (0x0A). The dollar sign starts the packet. FS1 identifies the version. The star separates the body from four uppercase hexadecimal checksum digits. No spaces or carriage return are transmitted in FS1.
+
+| Field in wire order | Meaning |
+|---|---|
+| 42 | Unsigned 32-bit scan number. Advances even if the device queue overflows. |
+| 1234567 | Unsigned 32-bit microseconds at the start of the scan. Use modular subtraction across rollover. |
+| 1000, -2000, 0 | Signed thumb, index and middle in thousandths of an ADC count after reference subtraction, moving median and tare. Multiply each by 264 / 4095000 to obtain newtons. |
+| 9477 | CRC-16/CCITT-FALSE of the ASCII bytes from F through the last digit, excluding the dollar sign, star, checksum and LF. Polynomial 0x1021, initial value 0xFFFF, no reflection, final XOR 0. |
+
+Verify the example with Python. The zero acknowledgement uses the same checksum rule over FS1,ZEROED. Legacy F sends plain ZEROED with CRLF. Commands themselves have no checksum.
+
+```python
+from binascii import crc_hqx
+assert crc_hqx(b"FS1,42,1234567,1000,-2000,0", 0xffff) == 0x9477
+assert crc_hqx(b"FS1,ZEROED", 0xffff) == 0x6B72
+```
+
+A USB read can return part of a line or several lines. Buffer up to LF, restart at the most recent dollar sign and check the version, checksum, field count and numeric ranges. Reject duplicates and backwards counters. Count missing frames from the sequence gap modulo 2^32. An invalid line and a missing frame can describe the same loss. Do not add these counters together. CRC detects accidental errors but cannot recover lost data. CSV columns are unchanged.
+
+### Older firmware
+
+There is no automatic downgrade. In the browser check **Legacy firmware (no CRC)** before connecting. For desktop use `FORCESCOPE_LEGACY=1 python3 ForceScope.pyw` on Linux or the following in a fresh PowerShell session. Close that session to restore the default. ROS accepts the legacy parameter below.
+
+```powershell
+$env:FORCESCOPE_LEGACY = '1'
+python ForceScope.pyw
+```
+
+## 7. ROS 1 Noetic and ROS 2 Humble
+
+The [forcescope package](ros/forcescope/package.xml) selects catkin or ament from the sourced ROS environment. Use a separate workspace for each distribution. Begin in the extracted project root in a fresh Bash shell with the indicated ROS distribution installed and rosdep initialized. Install python3-serial and use the Linux device shown by `python3 -m serial.tools.list_ports -v`. Prefer a stable path under /dev/serial/by-id/ if several boards are present. Check device permissions and close both dashboards before launch.
+
+### ROS 1 Noetic on Ubuntu 20.04
+
+```bash
+source /opt/ros/noetic/setup.bash
+mkdir -p ~/fs_noetic/src
+cp -r ros/forcescope ~/fs_noetic/src/
+cd ~/fs_noetic
+rosdep install --from-paths src --ignore-src -r -y
+catkin_make
+source devel/setup.bash
+roscore
+```
+
+In another terminal run the following. Append `_legacy:=true` to rosrun only for an older board.
+
+```bash
+source ~/fs_noetic/devel/setup.bash
+rosrun forcescope force_serial.py _port:=/dev/ttyACM0
+```
+
+In a third terminal source the same workspace and run `rostopic echo -n 1 /finger_forces` and `rostopic hz /finger_forces`.
+
+### ROS 2 Humble on Ubuntu 22.04
+
+```bash
+source /opt/ros/humble/setup.bash
+mkdir -p ~/fs_humble/src
+cp -r ros/forcescope ~/fs_humble/src/
+cd ~/fs_humble
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --packages-select forcescope
+source install/setup.bash
+ros2 run forcescope force_serial.py --ros-args -p port:=/dev/ttyACM0
+```
+
+For legacy boards append `-p legacy:=true` to the last command. In a second terminal source ~/fs_humble/install/setup.bash and run `ros2 topic echo /finger_forces --once` and `ros2 topic hz /finger_forces`.
+
+### Read the topic
+
+The node publishes one [FingerForces message](ros/forcescope/msg/FingerForces.msg) per accepted scan on `/finger_forces` in the root namespace. The fields thumb_n, index_n and middle_n are signed newtons. The header uses the host ROS clock at reception and the configurable frame_id (default hand). For acquisition intervals use time_us and frame from the device. Host scheduling, USB batching and subscriber load can affect the observed rate. ROS 2 uses reliable delivery with a history depth of 100.
+
+Check the frame sequence for gaps and expect about 1,000 microseconds between consecutive device stamps. Press one sensor at a time to verify the named fields. The node retries serial failures and warns about invalid or missing samples. For an offline parser test from the project root run `python3 ros/forcescope/test/test_stream.py`.

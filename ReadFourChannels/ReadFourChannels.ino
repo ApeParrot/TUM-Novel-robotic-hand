@@ -9,9 +9,10 @@
   Tools > Board > Teensy 4.0, USB Type > Serial.
   At 1000 Hz, USB sends three signed forces (N) in thumb, index, middle order.
   Leave all fingers unloaded for two seconds after power-up or reset.
-  ForceScope sends 'F' for frame number, time in us and three zeroed
+  Legacy clients send 'F' for frame number, time in us and three zeroed
   readings in thousandths of an ADC count. 'T' uses whole counts.
   'N' restores newtons. Manufacturer scale: 0.1 N per 1.25 mV.
+  'R' selects the framed ROS stream (F units, CRC-16/CCITT-FALSE).
   Five-sample moving median. Send 'Z' unloaded for a fresh one-second tare.
 */
 #include <Arduino.h>
@@ -133,6 +134,22 @@ void setup() {
   }
 }
 
+void writeRosFrame(const Sample &s) {
+  char line[64];
+  int n = snprintf(line, sizeof(line), "$FS1,%lu,%lu,%ld,%ld,%ld",
+                   (unsigned long)s.number, (unsigned long)s.timeUs,
+                   (long)s.thumb, (long)s.indexFinger, (long)s.middle);
+  if (n < 0 || n > int(sizeof(line)) - 7) return;
+  uint16_t crc = 0xFFFF;
+  for (int i = 1; i < n; ++i) {  // FS1 through the last digit, excluding '$'
+    crc ^= uint16_t(line[i]) << 8;
+    for (int bit = 0; bit < 8; ++bit)
+      crc = (crc << 1) ^ ((crc & 0x8000) ? 0x1021 : 0);
+  }
+  snprintf(line + n, sizeof(line) - n, "*%04X\n", unsigned(crc));
+  Serial.write((const uint8_t *)line, n + 6);
+}
+
 void loop() {
   // USB writes happen only here. Acquisition continues during USB stalls.
   if (!Serial) {
@@ -143,7 +160,7 @@ void loop() {
   while (Serial.available()) {
     const int command = Serial.read();
     if (command == 'Z') requestZero = true;
-    if (command == 'T' || command == 'F' || command == 'N') mode = command;
+    if (command == 'T' || command == 'F' || command == 'N' || command == 'R') mode = command;
   }
   if (tail == head || Serial.availableForWrite() < 64) return;
   // The ISR cannot reuse this slot until tail is advanced.
@@ -154,9 +171,12 @@ void loop() {
   tail = (slot + 1) & (queueSize - 1);
   if (sentGeneration != s.generation) {
     if (mode == 'F') Serial.println("ZEROED");
+    if (mode == 'R') Serial.print("$FS1,ZEROED*6B72\n");
     sentGeneration = s.generation;
   }
-  if (mode == 'F' || mode == 'T') {
+  if (mode == 'R') {
+    writeRosFrame(s);
+  } else if (mode == 'F' || mode == 'T') {
     const int unit = mode == 'F' ? 1 : zeroFrames;
     Serial.printf("%lu,%lu,%d,%d,%d\n", (unsigned long)s.number,
                   (unsigned long)s.timeUs, int(s.thumb / unit),

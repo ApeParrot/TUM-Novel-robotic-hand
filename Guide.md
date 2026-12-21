@@ -74,12 +74,16 @@ The worn and bench demonstrations show the desktop plotter. Each video has its o
 
 For board installation, Python dependencies and USB troubleshooting, see the [setup guide](SETUP.md).
 
-1. If the board needs firmware, open [ReadFourChannels.ino](ReadFourChannels/ReadFourChannels.ino) in Arduino IDE. Select Teensy 4.0 and USB Type → Serial, then upload. Skip this step if the board already runs this firmware.
+1. If the board needs firmware, open [ReadFourChannels.ino](ReadFourChannels/ReadFourChannels.ino) in Arduino IDE. Select Teensy 4.0 and USB Type → Serial, then upload. Earlier firmware needs an update for FS1. See the legacy options below if you cannot flash it yet.
 2. Leave all three fingers unloaded for two seconds after power-up. The Teensy settles for 400 ms and averages 1,000 filtered samples per finger.
 3. Close the desktop plotter and Arduino Serial Monitor. Open [ForceScope](ForceScope.html) in desktop Chrome or Edge. Select **Connect Teensy** and choose the board in the browser prompt. Only one application can hold the serial port.
 4. With the bands fitted and unloaded, select **Zero all fingers**. Keep the hand still until confirmation appears. The board updates all three offsets together without restarting.
 5. Press each finger separately to check the assignment. Select **Start recording**, perform the trial, then select **Stop recording**. The browser downloads a timestamped CSV. Use **Save last CSV** if the download was blocked.
 6. Confirm the file is saved before closing the tab. Select **Disconnect**, then **Open CSV** to replay the trial.
+
+**Serial integrity.** Both interfaces request FS1 by default. Each sample begins with $FS1, carries a CRC-16 checksum and ends with a newline. A corrupted sample is discarded. Check the invalid and missed counters before accepting a trial. The videos show the earlier interface.
+
+For older boards select **Legacy firmware (no CRC)** before connecting, or set FORCESCOPE_LEGACY=1 for the desktop app. See the [serial protocol and ROS instructions](SETUP.md) for a worked packet, checksums and Linux commands.
 
 The browser buffers the recording in memory until you stop. Keep the tab open and the computer awake. For long sessions, use the [desktop plotter](ForceScope.pyw), which writes to disk during acquisition. Zeroing is disabled while recording.
 
