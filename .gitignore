@@ -1,0 +1,10 @@
+*.csv
+*.log
+*.zip
+*.hex
+*.elf
+__pycache__/
+.venv/
+.env
+recordings/
+build/
