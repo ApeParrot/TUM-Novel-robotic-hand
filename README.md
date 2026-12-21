@@ -2,6 +2,14 @@
 
 ForceScope acquires thumb, index and middle finger forces from a Teensy 4.0, plots them in newtons and records timestamped CSV files at 1,000 frames per second.
 
+## Illustrated guide and videos
+
+[Read the field guide](Guide.md) for sensor placement, wiring, zeroing and recording. To play the videos with clickable timestamps, download and extract the repository, then open [Guide.html](Guide.html) with the **media** folder beside it.
+
+| [Wearing the sensors](media/worn.mp4) | [Bench test](media/bench.mp4) | [Live browser demo](media/browser.mp4) |
+| --- | --- | --- |
+| [![Sensor placement](media/worn.jpg)](media/worn.mp4) | [![Testing the three pads](media/bench.jpg)](media/bench.mp4) | [![Live fingertip forces](media/browser.jpg)](media/browser.mp4) |
+
 ## Setup
 
 **[Installation and troubleshooting guide](SETUP.md)** covers Arduino IDE board installation, USB programming, wiring, browser permissions, Python dependencies and tests.
